@@ -10,7 +10,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "release/HANDVERSE-REPOSITORY-SOURCE.zip"
+      - "HANDVERSE-REPOSITORY-SOURCE.zip"
     tags:
       - "v*"
 
@@ -28,7 +28,7 @@ jobs:
       - name: Verify source archive
         shell: pwsh
         run: |
-          $archive = "release/HANDVERSE-REPOSITORY-SOURCE.zip"
+          $archive = "HANDVERSE-REPOSITORY-SOURCE.zip"
           if (-not (Test-Path $archive)) {
             throw "Missing $archive. Upload HANDVERSE-REPOSITORY-SOURCE.zip into the release/ folder."
           }
@@ -43,7 +43,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path build-source | Out-Null
-          Expand-Archive -LiteralPath "release/HANDVERSE-REPOSITORY-SOURCE.zip" -DestinationPath "build-source" -Force
+          Expand-Archive -LiteralPath "HANDVERSE-REPOSITORY-SOURCE.zip" -DestinationPath "build-source" -Force
           if (-not (Test-Path "build-source/HANDVERSE-V7/package.json")) {
             throw "Expected build-source/HANDVERSE-V7/package.json was not found."
           }
