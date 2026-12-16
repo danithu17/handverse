@@ -8,7 +8,7 @@ The GitHub connector can commit text files, but it cannot upload a binary ZIP or
 
 1. Download `HANDVERSE-REPOSITORY-SOURCE.zip` from the ChatGPT conversation.
 2. Open this repository and create a folder named `release` (or use Add file → Upload files and enter the path).
-3. Upload the file as `release/HANDVERSE-REPOSITORY-SOURCE.zip`.
+3. Upload the file as `HANDVERSE-REPOSITORY-SOURCE.zip`.
 4. Commit the upload to `main`.
 
 Expected SHA256:
