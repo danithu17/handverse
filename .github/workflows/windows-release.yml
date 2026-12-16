@@ -1,18 +1,16 @@
-name: Build HANDVERSE Windows installer and publish release
+name: Extract HANDVERSE source, build Windows installer and publish release
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "HANDVERSE-REPOSITORY-SOURCE.zip"
   workflow_dispatch:
     inputs:
       release_version:
         description: "Release version (for example v7.0.0)"
         required: true
         default: "v7.0.0"
-  push:
-    branches: [main]
-    paths:
-      - "HANDVERSE-REPOSITORY-SOURCE.zip"
-    tags:
-      - "v*"
 
 permissions:
   contents: write
@@ -20,86 +18,95 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Verify source archive
+      - name: Verify and extract source archive
         shell: pwsh
         run: |
           $archive = "HANDVERSE-REPOSITORY-SOURCE.zip"
           if (-not (Test-Path $archive)) {
-            throw "Missing $archive. Upload HANDVERSE-REPOSITORY-SOURCE.zip into the release/ folder."
+            throw "Missing $archive. Upload the provided source ZIP to the repository root."
           }
           $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
           $expected = "1da212244a9b4786a745cdff0e06ae3d572c5e5e5ca597086dd4c9fb1e48c955"
           if ($actual -ne $expected) {
             throw "Source archive SHA256 mismatch. Expected $expected; got $actual"
           }
-          Write-Host "Source archive verified: $actual"
+          Write-Host "Source ZIP checksum verified: $actual"
+          New-Item -ItemType Directory -Force -Path "release-extract" | Out-Null
+          Expand-Archive -LiteralPath $archive -DestinationPath "release-extract" -Force
+          Get-ChildItem "release-extract" | Move-Item -Destination "." -Force
+          Remove-Item "release-extract" -Recurse -Force
+          Remove-Item $archive -Force
+          if (-not (Test-Path "HANDVERSE-V7/package.json")) {
+            throw "Expected HANDVERSE-V7/package.json was not found."
+          }
 
-      - name: Extract source archive
+      - name: Commit extracted source to main
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path build-source | Out-Null
-          Expand-Archive -LiteralPath "HANDVERSE-REPOSITORY-SOURCE.zip" -DestinationPath "build-source" -Force
-          if (-not (Test-Path "build-source/HANDVERSE-V7/package.json")) {
-            throw "Expected build-source/HANDVERSE-V7/package.json was not found."
-          }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "build: extract verified HANDVERSE source archive into repository"
+          git push origin HEAD:main
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: HANDVERSE-V7/package-lock.json
 
       - name: Install dependencies
-        working-directory: build-source/HANDVERSE-V7
+        working-directory: HANDVERSE-V7
         run: npm install --no-audit --no-fund
 
-      - name: Prepare local runtime assets
-        working-directory: build-source/HANDVERSE-V7
+      - name: Prepare offline runtime assets
+        working-directory: HANDVERSE-V7
         shell: pwsh
         run: ./scripts/Prepare-OfflineAssets.ps1 -SkipNpmInstall
 
-      - name: Build Windows NSIS installer
-        working-directory: build-source/HANDVERSE-V7
+      - name: Build Windows x64 installer
+        working-directory: HANDVERSE-V7
         run: npx electron-builder --win nsis --x64
 
-      - name: Verify installer and create checksums
-        working-directory: build-source/HANDVERSE-V7
+      - name: Verify installer and write checksums
+        working-directory: HANDVERSE-V7
         shell: pwsh
         run: |
           $installer = Get-ChildItem "dist" -Filter "HANDVERSE-Installer-*.exe" | Select-Object -First 1
           if (-not $installer) { throw "No HANDVERSE installer was produced." }
           $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash
+          "$hash  $($installer.Name)" | Out-File "dist/SHA256.txt"
           "Name: $($installer.Name)" | Out-File "dist/BUILD-INFO.txt"
           "Size bytes: $($installer.Length)" | Out-File "dist/BUILD-INFO.txt" -Append
           "SHA256: $hash" | Out-File "dist/BUILD-INFO.txt" -Append
-          "$hash  $($installer.Name)" | Out-File "dist/SHA256.txt"
-          Write-Host "Installer: $($installer.FullName)"
-          Write-Host "Size: $($installer.Length) bytes"
-          Write-Host "SHA256: $hash"
 
-      - name: Upload installer as workflow artifact
+      - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: HANDVERSE-Windows-Installer
           path: |
-            build-source/HANDVERSE-V7/dist/HANDVERSE-Installer-*.exe
-            build-source/HANDVERSE-V7/dist/SHA256.txt
-            build-source/HANDVERSE-V7/dist/BUILD-INFO.txt
+            HANDVERSE-V7/dist/HANDVERSE-Installer-*.exe
+            HANDVERSE-V7/dist/SHA256.txt
+            HANDVERSE-V7/dist/BUILD-INFO.txt
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish GitHub Release
+      - name: Publish GitHub prerelease
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'v7.0.0' }}
-          name: HANDVERSE ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'v7.0.0' }}
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || 'v7.0.0' }}
+          name: HANDVERSE ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || 'v7.0.0' }}
           prerelease: true
           generate_release_notes: true
           files: |
-            build-source/HANDVERSE-V7/dist/HANDVERSE-Installer-*.exe
-            build-source/HANDVERSE-V7/dist/SHA256.txt
-            build-source/HANDVERSE-V7/dist/BUILD-INFO.txt
+            HANDVERSE-V7/dist/HANDVERSE-Installer-*.exe
+            HANDVERSE-V7/dist/SHA256.txt
+            HANDVERSE-V7/dist/BUILD-INFO.txt
