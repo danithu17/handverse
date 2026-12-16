@@ -1,42 +1,24 @@
 # HANDVERSE
 
-A webcam hand-controlled 3D universe exploration and builder prototype.
+Hand-controlled 3D universe exploration and creator project.
 
-> **Status:** experimental source release. A compiled Windows installer has not yet been produced or hardware-verified. Do not treat this repository as a tested production game.
+## Current source and release process
 
-## Project goals
+The project source is provided as a Windows/Electron build source archive. See [RELEASE-UPLOAD-GUIDE.md](RELEASE-UPLOAD-GUIDE.md) for the one-time binary archive upload and automated Windows installer release steps.
 
-- Four explorable 3D environments: Cosmic, Sci-Fi, Abstract and Realistic.
-- First-person movement and object interaction.
-- Universe building tools.
-- Optional webcam hand tracking.
-- Electron desktop packaging for Windows.
+**Important:** no compiled installer is published yet. The first GitHub Actions Windows build must complete successfully before a Release is available.
 
-## Build status
+## Build workflow
 
-The current delivery includes source/build configuration and CI automation. GitHub Actions can produce a Windows installer when dependencies are available. The installer must be downloaded from a successful workflow/release; this repository does not claim a prebuilt installer until one is attached.
+- Workflow: [Build HANDVERSE Windows installer and publish release](.github/workflows/windows-release.yml)
+- Build target: Windows x64 NSIS installer
+- Runtime: Electron + Three.js + MediaPipe + Cannon-es
+- Release channel: GitHub Pre-release until webcam, offline and target-hardware tests are completed
 
-## Requirements
+## Project notes
 
-- Windows 10/11 x64 for the Windows build.
-- Node.js 22.12+ and npm.
-- Internet access for the initial dependency install unless all dependencies and models are bundled.
-- Webcam for hand-tracking features.
+This is an actively developed prototype. Feature implementation does not imply verification on the target laptop. See the source archive and release build logs for exact behavior and limitations.
 
-## Build on Windows
+## License
 
-1. Clone this repository.
-2. Run `npm ci`.
-3. Run `npm run dist` (or the provided Windows build script).
-4. Find the installer under `dist/`.
-
-Check the exact scripts in `package.json` before running. Use the build log and SHA-256 checksum when sharing a build.
-
-## Verification policy
-
-- Static source checks are not proof of runtime correctness.
-- Webcam gesture operation must be tested with a real camera.
-- WebGL worlds and FPS must be measured on the target computer.
-- Offline functionality must be tested after installation with the network disconnected.
-
-See [docs/](docs/) and [Releases](../../releases) for reports and packaged builds.
+No license is currently granted unless a LICENSE file is added. All rights reserved by default.
